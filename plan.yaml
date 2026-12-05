@@ -5,7 +5,7 @@ meta:
   任务层级: L2
   确认表: 用户当次指令（研究 → 改进两个 CLI → 先 git init）
   验证信号: ①git 有提交 ②kb.bat doctor / skills.py status 可跑且 --json 可解析 ③旧输出逐字节对比无回退 ④check 与 eval 门禁仍 PASS
-  复盘沉淀: P0 + P1 + P2 全部落地，26/26 判据 PASS（A1–A25 + N1）。偏差 5 处已回填设计稿（P0 三处、P1 两处）。事故 1 次：LIST_FIELDS 常量与 check 的 C3 规则同名覆盖，已改名（设计稿 13.4）。P2 有一处刻意破坏性变更：kbpipe search 的 degraded 从 list[str] 改为 bool + degraded_reasons[]，理由是 [] 在 JS/TS 里是 truthy、会把「健康」判成「降级」；已核实 web/、tests/ 无消费方、sense.py 读的是另一对象，故不留过渡期。反直觉发现：schema --all（2,484 B）比 commands --json（7,527 B）小 3 倍 —— commands 里的 args 是纯冗余，但删它是破坏性变更，本轮用 --fields 让调用方自选，列 P3 候选。
+  复盘沉淀: P0–P3 全部落地，27/27 判据 PASS（A1–A26 + N1）。偏差 5 处已回填设计稿（P0 三处、P1 两处）。事故 1 次：LIST_FIELDS 常量与 check 的 C3 规则同名覆盖，已改名（设计稿 13.4）。两处刻意破坏性变更：① kbpipe search 的 degraded 从 list[str] 改 bool + degraded_reasons[]（[] 在 JS/TS 是 truthy，会把健康判成降级；已核实无外部消费方）② skills.py commands 去掉 args（与 schema 是同一契约的两种不兼容表达，v2.0.0；7,527→3,342 B）。方法论沉淀：判据要能被"跨语言"检验 —— Python 的真值语义掩盖了 degraded 的坑，本机自测永远暴露不了。
   入口判定:
     category: code
     distribution: {code: 0.9, content: 0.1, chat: 0.0}
@@ -165,4 +165,12 @@ steps:
     验证方式: --compact 15 行×4 列且与 --json 互斥；schema --all 13 条且小于 commands --json；commands --fields ≤2KB
     状态: 完成
     交付物: skills.py / skills.SKILL.md / verify/verify_contract.py
+    模型档位: strong
+  - id: 12
+    做什么: commands 去掉 args（P3，Garvin「你定」由我决策：删）
+    输入: 02 调研的两层密度原则 + P2 实测的「schema --all 比 commands 小 3 倍」
+    预期产出: skills.py 2.0.0；删 _describe_action 死代码；验收加 A26
+    验证方式: commands 无 args 键且 ≤4KB；--verify 仍绿；--fields args 报 unknown_field；schema --all 13 条不受影响
+    状态: 完成
+    交付物: skills.py / skills.SKILL.md / 04-P0验收记录.md
     模型档位: strong

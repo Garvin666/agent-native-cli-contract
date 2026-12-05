@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""接口契约验收：A1–A25 + 一条阴性对照。
+"""接口契约验收：A1–A26 + 一条阴性对照。
 
-覆盖三段：
+覆盖四段：
   A1–A12  P0：命令目录、错误信封、kb 能力表、人类输出零回退
   A13–A18 P1：--fields、not_found 建议、schema
   A19–A25 P2：degraded 布尔化、版本钉、--compact、schema --all、commands --fields
+  A26     P3：commands 去掉 args（参数只从 schema 取）
 
 用法：
     python verify/verify_contract.py
@@ -336,6 +337,26 @@ def main() -> int:
     except Exception as exc:
         check("A25", "schema 无参报 usage、--all 带命令名报 conflict", False,
               "parse: %s; out=%s | %s" % (exc, brief(out25a), brief(out25b)))
+
+    # A26 commands 不再带 args（v2.0.0）：参数只从 schema 取，避免两种表达
+    rc26, out26, _ = run_skills(["commands", "--json"])
+    rc26b, out26b, _ = run_skills(["schema", "--all", "--json"])
+    try:
+        d26 = jload(out26)
+        keys26 = set()
+        for c in d26.get("commands", []):
+            keys26 |= set(c)
+        sch26 = jload(out26b).get("commands", {})
+        # 目录里没有 args，但每条命令的 schema 里有 properties —— 参数没丢，只是换了家
+        check("A26", "commands 不含 args 且 <=4KB；参数仍可由 schema --all 取到",
+              rc26 == 0 and "args" not in keys26 and len(out26) <= 4096
+              and len(sch26) == len(d26.get("commands", []))
+              and all("properties" in v for v in sch26.values()),
+              "rc=%d keys=%s bytes=%d schema_cmds=%d"
+              % (rc26, sorted(keys26), len(out26), len(sch26)))
+    except Exception as exc:
+        check("A26", "commands 不含 args 且 <=4KB；参数仍可由 schema --all 取到", False,
+              "parse: %s; out=%s" % (exc, brief(out26)))
 
     # 阴性对照：删掉一条 COMMAND_META，自检必须红
     tmp = Path(tempfile.mkdtemp(prefix="skills_neg_"))
