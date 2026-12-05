@@ -3,7 +3,7 @@
 - 日期：2026-12-05
 - 对象：HKUDS/CLI-Anything（`github.com/HKUDS/CLI-Anything`，站点 `clianything.org`）
 - 取源方式：`raw.githubusercontent.com` 主域在本机代理下超时（40s 只收到 41/82KB），改走 `api.github.com/contents`（base64）取到全文；已归档到 `refs/`（HARNESS.md blob sha `4fd881137c28`）
-- 本地对照物：`E:\ChatGPT\知识库\30-产出\知识库管线设计-2026-10-18\kb.bat`、`E:\ChatGPT\知识库\60-技能库\skills.py`
+- 本地对照物：`<KB_ROOT>\30-产出\知识库管线设计-2026-10-18\kb.bat`、`<KB_ROOT>\60-技能库\skills.py`
 
 ---
 

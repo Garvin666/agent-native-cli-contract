@@ -9,15 +9,24 @@
   A26     P3：commands 去掉 args（参数只从 schema 取）
 
 用法：
+    export SKILLS_PY=/path/to/skills.py
+    export KB_DIR=/path/to/dir-with-kb.bat-and-kbpipe
     python verify/verify_contract.py
+
+    可选 SKILLS_OLD 指向 P0 之前的 skills.py 快照（A6/A7 的逐字节对照要用）。
 
 判据全部是"跑出来的"，不看代码推断。任何一条 FAIL 退出码为 1。
 报告同时写到 verify/last_report.json，便于 04 文档引用。
+
+⚠ 这是一套**本机验收夹具**，不是通用测试套件：它需要两个真实的 CLI 与历史
+快照才能跑。缺夹具时脚本直接退出 2 并说明缺什么，**不会**降级成 SKIP 后
+假装通过 —— "未检测"报成"通过"比不检测更糟。
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -26,10 +35,18 @@ import tempfile
 from pathlib import Path
 
 PY = sys.executable
-SKILLS = Path(r"E:\ChatGPT\知识库\60-技能库\skills.py")
-SKILLS_OLD = SKILLS.parent / "skills.py.bak-20261205-0939"   # P0 之前的 1.1.0（含 status）
-KB_DIR = Path(r"E:\ChatGPT\知识库\30-产出\知识库管线设计-2026-10-18")
-KB = KB_DIR / "kb.bat"
+
+
+def _env(name: str):
+    """读一个环境变量；空值当没设。刻意**不**内置本机默认路径。"""
+    v = os.environ.get(name, "").strip()
+    return Path(v) if v else None
+
+
+SKILLS = _env("SKILLS_PY")          # 指向 skills.py
+SKILLS_OLD = _env("SKILLS_OLD")     # 指向 P0 之前的 skills.py 快照（A6/A7 用）
+KB_DIR = _env("KB_DIR")             # 含 kb.bat 与 kbpipe/ 的目录
+KB = (KB_DIR / "kb.bat") if KB_DIR else None
 OUT = Path(__file__).resolve().parent / "last_report.json"
 
 results: list[dict] = []
@@ -58,6 +75,24 @@ def brief(b: bytes, n: int = 80) -> str:
 
 
 def main() -> int:
+    # 夹具检查放最前：缺东西就明确拒绝，不降级成 SKIP 后假装通过。
+    missing = []
+    if SKILLS is None or not SKILLS.exists():
+        missing.append("SKILLS_PY   指向 skills.py")
+    if SKILLS_OLD is None or not SKILLS_OLD.exists():
+        missing.append("SKILLS_OLD  指向 P0 之前的 skills.py 快照（A6/A7 的逐字节对照）")
+    if KB is None or not KB.exists():
+        missing.append("KB_DIR      含 kb.bat 与 kbpipe/ 的目录")
+    if missing:
+        print("缺验收夹具，拒绝运行（不降级为 SKIP —— 未检测不等于通过）：")
+        for m in missing:
+            print("  -", m)
+        print("\n用法：")
+        print("  export SKILLS_PY=/path/to/skills.py")
+        print("  export SKILLS_OLD=/path/to/skills.py.bak-<ts>")
+        print("  export KB_DIR=/path/to/dir-with-kb.bat")
+        return 2
+
     # A1 目录可解析、13 条
     rc, out, err = run_skills(["commands", "--json"])
     try:

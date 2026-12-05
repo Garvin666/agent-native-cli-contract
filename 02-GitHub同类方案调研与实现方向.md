@@ -195,13 +195,13 @@
 
 ```
 $ kb.bat doctor --json
-{"home":"E:\\ChatGPT\\知识库\\30-产出\\知识库管线设计-2026-10-18\\","root":"E:\\ChatGPT\\知识库",
- "python":"E:\\ChatGPT\\知识库\\tasks\\kb-venv\\Scripts\\python.exe","python_source":"venv",
+{"home":"<KB_ROOT>\\30-产出\\知识库管线设计-2026-10-18\\","root":"<KB_ROOT>",
+ "python":"<venv>\\Scripts\\python.exe","python_source":"venv",
  "python_exists":true,"kbpipe":"kbpipe 0.2.0","codepage":"936"}          # rc=0，可解析
 
 $ set KB_PY=C:\nope\python.exe && kb.bat doctor
 [kb] WARN "C:/nope/python.exe" not found (source=env), falling back to anaconda
-[kb] WARN interpreter in use: C:\Users\26717\anaconda3\python.exe (source=anaconda)
+[kb] WARN interpreter in use: C:\Users\<user>\anaconda3\python.exe (source=anaconda)
 ...                                                                     # 回退不静默
 
 $ kb.bat stats --json > %TEMP%\kb_stats.json
