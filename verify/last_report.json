@@ -1,6 +1,6 @@
 {
-  "passed": 19,
-  "total": 19,
+  "passed": 26,
+  "total": 26,
   "results": [
     {
       "id": "A1",
@@ -12,7 +12,7 @@
       "id": "A2",
       "desc": "commands --json 连跑两次逐字节一致",
       "ok": true,
-      "detail": "7149 vs 7149 bytes"
+      "detail": "7527 vs 7527 bytes"
     },
     {
       "id": "A3",
@@ -24,7 +24,7 @@
       "id": "A4",
       "desc": "skills.py --json 等价于 commands --json",
       "ok": true,
-      "detail": "7149 vs 7149 bytes"
+      "detail": "7527 vs 7527 bytes"
     },
     {
       "id": "A5",
@@ -96,7 +96,7 @@
       "id": "A16",
       "desc": "schema find 给出 inputSchema",
       "ok": true,
-      "detail": "rc=0 props=['query', 'k', 'min_score', 'min_margin', 'high_score', 'fields']"
+      "detail": "rc=0 props=['query', 'k', 'min_score', 'min_margin', 'high_score', 'compact', 'fields']"
     },
     {
       "id": "A17",
@@ -109,6 +109,48 @@
       "desc": "--fields 缺 --json 时报用法错误",
       "ok": true,
       "detail": "rc=2 stderr=list: --fields 需要与 --json 同用"
+    },
+    {
+      "id": "A19",
+      "desc": "kb search --json 的 degraded 是 bool，原因另给 degraded_reasons[]",
+      "ok": true,
+      "detail": "rc=0 degraded=True(bool) reasons=1"
+    },
+    {
+      "id": "A20",
+      "desc": "kb.bat 的 pinned_to 与 kbpipe 实际版本一致（stale=false）",
+      "ok": true,
+      "detail": "runtime=kbpipe 0.3.0 pinned=kbpipe 0.3.0 stale=False"
+    },
+    {
+      "id": "A21",
+      "desc": "list --compact 一行一条 TAB 分隔、无表头、15 条 4 列",
+      "ok": true,
+      "detail": "rc=0 lines=15 cols=[4] first=kb-search"
+    },
+    {
+      "id": "A22",
+      "desc": "--compact 与 --json 互斥并出 conflict 信封",
+      "ok": true,
+      "detail": "rc=2 error=conflict"
+    },
+    {
+      "id": "A23",
+      "desc": "schema --all 给 13 条 inputSchema，且体积小于 commands --json",
+      "ok": true,
+      "detail": "rc=0 cmds=13 schema_all=2484B commands=7527B"
+    },
+    {
+      "id": "A24",
+      "desc": "commands --fields 裁剪生效且 <=2KB",
+      "ok": true,
+      "detail": "rc=0 rows=13 keys=['name', 'side_effect', 'summary'] bytes=1689"
+    },
+    {
+      "id": "A25",
+      "desc": "schema 无参报 usage、--all 带命令名报 conflict",
+      "ok": true,
+      "detail": "rc=2/2 err=usage/conflict"
     },
     {
       "id": "N1",

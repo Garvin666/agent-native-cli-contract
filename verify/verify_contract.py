@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""P0 契约验收：A1–A12 + 一条阴性对照。
+"""接口契约验收：A1–A25 + 一条阴性对照。
+
+覆盖三段：
+  A1–A12  P0：命令目录、错误信封、kb 能力表、人类输出零回退
+  A13–A18 P1：--fields、not_found 建议、schema
+  A19–A25 P2：degraded 布尔化、版本钉、--compact、schema --all、commands --fields
 
 用法：
     python verify/verify_contract.py
@@ -234,6 +239,103 @@ def main() -> int:
     check("A18", "--fields 缺 --json 时报用法错误",
           rc18 == 2 and out18 == b"" and b"--fields" in err18,
           "rc=%d stderr=%s" % (rc18, brief(err18, 50)))
+
+    # ---------------- P2 ----------------
+
+    # A19 degraded 必须是布尔（列表在 JS/TS 里 [] 是 truthy，会把健康读成降级）
+    rc19, out19, _ = run([PY, "-m", "kbpipe", "search", "--json", "知识库检索", "-k", "2"],
+                         cwd=KB_DIR)
+    try:
+        d19 = jload(out19)
+        check("A19", "kb search --json 的 degraded 是 bool，原因另给 degraded_reasons[]",
+              rc19 == 0 and isinstance(d19.get("degraded"), bool)
+              and isinstance(d19.get("degraded_reasons"), list),
+              "rc=%d degraded=%r(%s) reasons=%d"
+              % (rc19, d19.get("degraded"), type(d19.get("degraded")).__name__,
+                 len(d19.get("degraded_reasons") or [])))
+    except Exception as exc:
+        check("A19", "kb search --json 的 degraded 是 bool，原因另给 degraded_reasons[]",
+              False, "parse: %s; out=%s" % (exc, brief(out19)))
+
+    # A20 kb.bat 的版本钉必须与运行时一致，否则 stale 会误报（能力表说谎的前兆）
+    rc20a, out20a, _ = run([PY, "-m", "kbpipe.cli", "--version"], cwd=KB_DIR)
+    rc20b, out20b, _ = run(["cmd", "/c", KB, "doctor", "--json"], cwd=KB_DIR)
+    try:
+        ver = out20a.decode("utf-8", "replace").strip()
+        jc20 = jload(out20b).get("json_commands", {})
+        check("A20", "kb.bat 的 pinned_to 与 kbpipe 实际版本一致（stale=false）",
+              rc20a == 0 and jc20.get("pinned_to") == ver and jc20.get("stale") is False,
+              "runtime=%s pinned=%s stale=%s"
+              % (ver, jc20.get("pinned_to"), jc20.get("stale")))
+    except Exception as exc:
+        check("A20", "kb.bat 的 pinned_to 与 kbpipe 实际版本一致（stale=false）",
+              False, "parse: %s; out=%s" % (exc, brief(out20b)))
+
+    # A21 --compact 一行一条、TAB 分隔、无表头
+    rc21, out21, _ = run_skills(["list", "--compact"])
+    lines21 = [x for x in out21.decode("utf-8", "replace").splitlines() if x]
+    cols21 = {len(x.split("\t")) for x in lines21}
+    check("A21", "list --compact 一行一条 TAB 分隔、无表头、15 条 4 列",
+          rc21 == 0 and len(lines21) == 15 and cols21 == {4}
+          and lines21[0].split("\t")[0] == "kb-search",
+          "rc=%d lines=%d cols=%s first=%s"
+          % (rc21, len(lines21), sorted(cols21),
+             lines21[0].split("\t")[0] if lines21 else "-"))
+
+    # A22 --compact 与 --json 互斥（不静默取一个）
+    rc22, out22, err22 = run_skills(["list", "--compact", "--json"])
+    try:
+        d22 = jload(out22)
+        check("A22", "--compact 与 --json 互斥并出 conflict 信封",
+              rc22 == 2 and d22.get("error") == "conflict" and b"--compact" in err22,
+              "rc=%d error=%s" % (rc22, d22.get("error")))
+    except Exception as exc:
+        check("A22", "--compact 与 --json 互斥并出 conflict 信封",
+              False, "parse: %s; out=%s" % (exc, brief(out22)))
+
+    # A23 schema --all 一次给全部；且比 commands --json 更小（args 在目录里是纯冗余）
+    rc23, out23, _ = run_skills(["schema", "--all", "--json"])
+    rc23b, out23b, _ = run_skills(["commands", "--json"])
+    try:
+        d23 = jload(out23)
+        cmds23 = d23.get("commands", {})
+        check("A23", "schema --all 给 13 条 inputSchema，且体积小于 commands --json",
+              rc23 == 0 and len(cmds23) == 13
+              and all("properties" in v for v in cmds23.values())
+              and len(out23) < len(out23b),
+              "rc=%d cmds=%d schema_all=%dB commands=%dB"
+              % (rc23, len(cmds23), len(out23), len(out23b)))
+    except Exception as exc:
+        check("A23", "schema --all 给 13 条 inputSchema，且体积小于 commands --json",
+              False, "parse: %s; out=%s" % (exc, brief(out23)))
+
+    # A24 commands --fields 可丢掉 args（占目录 52% 体积）
+    rc24, out24, _ = run_skills(["commands", "--json", "--fields", "name,summary,side_effect"])
+    try:
+        d24 = jload(out24)
+        keys24 = {frozenset(c) for c in d24.get("commands", [])}
+        check("A24", "commands --fields 裁剪生效且 <=2KB",
+              rc24 == 0 and len(d24.get("commands", [])) == 13
+              and keys24 == {frozenset({"name", "summary", "side_effect"})}
+              and len(out24) <= 2048,
+              "rc=%d rows=%d keys=%s bytes=%d"
+              % (rc24, len(d24.get("commands", [])),
+                 sorted(next(iter(keys24))) if keys24 else "-", len(out24)))
+    except Exception as exc:
+        check("A24", "commands --fields 裁剪生效且 <=2KB", False,
+              "parse: %s; out=%s" % (exc, brief(out24)))
+
+    # A25 schema 的两种误用都明确报错，不猜
+    rc25a, out25a, _ = run_skills(["schema", "--json"])
+    rc25b, out25b, _ = run_skills(["schema", "--all", "list", "--json"])
+    try:
+        e25a, e25b = jload(out25a).get("error"), jload(out25b).get("error")
+        check("A25", "schema 无参报 usage、--all 带命令名报 conflict",
+              rc25a == rc25b == 2 and e25a == "usage" and e25b == "conflict",
+              "rc=%d/%d err=%s/%s" % (rc25a, rc25b, e25a, e25b))
+    except Exception as exc:
+        check("A25", "schema 无参报 usage、--all 带命令名报 conflict", False,
+              "parse: %s; out=%s | %s" % (exc, brief(out25a), brief(out25b)))
 
     # 阴性对照：删掉一条 COMMAND_META，自检必须红
     tmp = Path(tempfile.mkdtemp(prefix="skills_neg_"))
