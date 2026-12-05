@@ -183,10 +183,10 @@ steps:
     交付物: skills.py / skills.SKILL.md / 03 第十五节 / 04 第八节 / verify/verify_contract.py
     模型档位: strong
   - id: 14
-    做什么: 验收时发现并修掉两处漏口（--root 指库外崩 traceback / 未预期异常无 JSON 出口）
+    做什么: 验收时发现并修掉三处漏口（--root 指库外崩 traceback / 未预期异常无 JSON 出口 / 错误信封 command 为 null）
     输入: A27–A33 需要在临时副本上跑，逼出 relative_to 崩溃；随后压测异常路径
     预期产出: _rel() 库外退回绝对路径；main() 兜底出 skills.error/v1 + error:internal；退出码 3
-    验证方式: A32 rc=3 且 stdout 可解析、stderr 有堆栈；N1/N2 仍绿（N1 曾被新引入的 KeyError 打红，已修）
+    验证方式: A32 rc=3 且 stdout 可解析、stderr 有堆栈；A34 错误信封认得出命令（auto --no-log → auto，未知命令 → null）；N1/N2 仍绿（N1 曾被新引入的 KeyError 打红，已修）；36/36 PASS
     状态: 完成
     交付物: skills.py / 04 第八节 8.2 / 03 第十五节 15.4
     模型档位: strong

@@ -1,6 +1,6 @@
 {
-  "passed": 35,
-  "total": 35,
+  "passed": 36,
+  "total": 36,
   "results": [
     {
       "id": "A1",
@@ -168,7 +168,7 @@
       "id": "A28",
       "desc": "index 幂等：第二次 unchanged=true，字节与 mtime 都不变",
       "ok": true,
-      "detail": "rc=0/0 unchanged=True sha=08b84984 mtime_same=True"
+      "detail": "rc=0/0 unchanged=True sha=b3c65ac7 mtime_same=True"
     },
     {
       "id": "A29",
@@ -199,6 +199,12 @@
       "desc": "目录区分「默认只读」与「加开关才写」，写命令均可预演",
       "ok": true,
       "detail": "auto=none/+writes_ledger index=writes_index record=writes_ledger"
+    },
+    {
+      "id": "A34",
+      "desc": "多余参数也认得出命令；真认不出才给 null",
+      "ok": true,
+      "detail": "多余参数→auto；未知命令→None"
     },
     {
       "id": "N1",

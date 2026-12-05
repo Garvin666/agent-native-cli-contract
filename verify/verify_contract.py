@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""接口契约验收：A1–A33 + 两条阴性对照。
+"""接口契约验收：A1–A34 + 两条阴性对照。
 
 覆盖五段：
   A1–A12  P0：命令目录、错误信封、kb 能力表、人类输出零回退
   A13–A18 P1：--fields、not_found 建议、schema
   A19–A25 P2：degraded 布尔化、版本钉、--compact、schema --all、commands --fields
   A26     P3：commands 去掉 args（参数只从 schema 取）
-  A27–A33 P4：--dry-run 零落盘、auto 默认不写台账、index 幂等、
-               未预期异常出信封、目录区分「能写/默认写」
+  A27–A34 P4：--dry-run 零落盘、auto 默认不写台账、index 幂等、
+               未预期异常出信封、目录区分「能写/默认写」、错误信封认得出命令
 
 用法：
     export SKILLS_PY=/path/to/skills.py
@@ -540,6 +540,23 @@ def main() -> int:
         except Exception as exc:
             check("A33", "目录区分「默认只读」与「加开关才写」，写命令均可预演", False,
                   "parse: %s; out=%s" % (exc, brief(out33)))
+        # A34 错误信封必须说清是哪个命令错了
+        # 迁移路径最常撞的一种：v3.0.0 把 --no-log 换成 --log，旧脚本带着 --no-log
+        # 进来，argparse 在顶层报「多余参数」，此时 prog 里没有命令名。
+        # command 若为 null，Agent 不知道该回去重读哪份契约 —— 而它是可算出来的。
+        rc34a, out34a, _ = run_skills(["auto", "x", "--no-log", "--json"])
+        rc34b, out34b, _ = run_skills(["nosuch-cmd", "--json"])
+        try:
+            d34a, d34b = jload(out34a), jload(out34b)
+            check("A34", "多余参数也认得出命令；真认不出才给 null",
+                  rc34a == rc34b == 2 and d34a.get("command") == "auto"
+                  and d34b.get("command") is None,
+                  "多余参数→%s；未知命令→%s"
+                  % (d34a.get("command"), d34b.get("command")))
+        except Exception as exc:
+            check("A34", "多余参数也认得出命令；真认不出才给 null", False,
+                  "parse: %s; out=%s" % (exc, brief(out34a)))
+
     finally:
         shutil.rmtree(lib, ignore_errors=True)
 
