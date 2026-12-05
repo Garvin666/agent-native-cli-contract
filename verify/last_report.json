@@ -1,6 +1,6 @@
 {
-  "passed": 36,
-  "total": 36,
+  "passed": 38,
+  "total": 38,
   "results": [
     {
       "id": "A1",
@@ -168,7 +168,7 @@
       "id": "A28",
       "desc": "index 幂等：第二次 unchanged=true，字节与 mtime 都不变",
       "ok": true,
-      "detail": "rc=0/0 unchanged=True sha=b3c65ac7 mtime_same=True"
+      "detail": "rc=0/0 unchanged=True sha=b14a8db6 mtime_same=True"
     },
     {
       "id": "A29",
@@ -202,9 +202,21 @@
     },
     {
       "id": "A34",
-      "desc": "多余参数也认得出命令；真认不出才给 null",
+      "desc": "多余参数也认得出命令（含 --root 取值）；真认不出才 null",
       "ok": true,
-      "detail": "多余参数→auto；未知命令→None"
+      "detail": "裸调用→auto；--root→auto；未知命令→None"
+    },
+    {
+      "id": "A35",
+      "desc": "build_parser 自己崩了也出信封（rc=3，不是裸 traceback）",
+      "ok": true,
+      "detail": "rc=3 error=internal stderr=389 B"
+    },
+    {
+      "id": "A36",
+      "desc": "--help 的退出码与 commands 声明的一致",
+      "ok": true,
+      "detail": "声明=[0, 1, 2, 3] 缺失=无"
     },
     {
       "id": "N1",

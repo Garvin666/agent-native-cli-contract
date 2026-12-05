@@ -544,18 +544,62 @@ def main() -> int:
         # 迁移路径最常撞的一种：v3.0.0 把 --no-log 换成 --log，旧脚本带着 --no-log
         # 进来，argparse 在顶层报「多余参数」，此时 prog 里没有命令名。
         # command 若为 null，Agent 不知道该回去重读哪份契约 —— 而它是可算出来的。
+        # 第二组带 --root：它的值是路径，也是"非横线开头的 token"，最容易把
+        # 命令识别逻辑带偏（这条正是补 A34 时漏掉的场景）。
         rc34a, out34a, _ = run_skills(["auto", "x", "--no-log", "--json"])
         rc34b, out34b, _ = run_skills(["nosuch-cmd", "--json"])
+        rc34c, out34c, _ = run_skills(["--root", lib, "auto", "x",
+                                       "--no-log", "--json"])
         try:
-            d34a, d34b = jload(out34a), jload(out34b)
-            check("A34", "多余参数也认得出命令；真认不出才给 null",
-                  rc34a == rc34b == 2 and d34a.get("command") == "auto"
-                  and d34b.get("command") is None,
-                  "多余参数→%s；未知命令→%s"
-                  % (d34a.get("command"), d34b.get("command")))
+            d34a, d34b, d34c = jload(out34a), jload(out34b), jload(out34c)
+            check("A34", "多余参数也认得出命令（含 --root 取值）；真认不出才 null",
+                  rc34a == rc34b == rc34c == 2 and d34a.get("command") == "auto"
+                  and d34b.get("command") is None and d34c.get("command") == "auto",
+                  "裸调用→%s；--root→%s；未知命令→%s"
+                  % (d34a.get("command"), d34c.get("command"), d34b.get("command")))
         except Exception as exc:
-            check("A34", "多余参数也认得出命令；真认不出才给 null", False,
+            check("A34", "多余参数也认得出命令（含 --root 取值）；真认不出才 null", False,
                   "parse: %s; out=%s" % (exc, brief(out34a)))
+
+        # A35 整个入口都在网里：连 build_parser 自己崩了也要有 JSON 出口
+        # 只包 args.func 等于网只罩住一半 —— 改参数表改错时仍然裸崩。
+        # 用注入法真造一次：往 build_parser 第一行塞 raise。
+        broken_src = SKILLS.read_text(encoding="utf-8")
+        anchor = "def build_parser() -> argparse.ArgumentParser:\n"
+        assert anchor in broken_src
+        boom = broken_src.replace(
+            anchor, anchor + '    raise RuntimeError("boom-injected")\n', 1)
+        bp = lib / "_broken_skills.py"
+        bp.write_text(boom, encoding="utf-8")
+        rc35, out35, err35 = run([PY, bp, "commands", "--json"])
+        try:
+            d35 = jload(out35)
+            check("A35", "build_parser 自己崩了也出信封（rc=3，不是裸 traceback）",
+                  rc35 == 3 and d35.get("error") == "internal"
+                  and d35.get("schema") == "skills.error/v1" and err35,
+                  "rc=%d error=%s stderr=%d B"
+                  % (rc35, d35.get("error"), len(err35)))
+        except Exception as exc:
+            check("A35", "build_parser 自己崩了也出信封（rc=3，不是裸 traceback）", False,
+                  "stdout 不可解析: %s" % brief(out35))
+
+        # A36 自述与实际一致：--help 里列的退出码必须就是 commands 声明的那几个
+        # 这条盯的是"文档说 0/1/2、实际会返 3"这类漂移 —— 加退出码时最容易漏改
+        # epilog，而 epilog 恰恰是 Agent 不读 JSON 时唯一的自描述入口。
+        rc36, out36, _ = run_skills(["--help"])
+        rc36b, out36b, _ = run_skills(["commands", "--json"])
+        try:
+            help_txt = out36.decode("utf-8", "replace")
+            codes = [e["code"] for e in jload(out36b)["exit_codes"]]
+            line = next((l for l in help_txt.splitlines()
+                         if l.startswith("退出码")), "")
+            missing = [c for c in codes if str(c) not in line]
+            check("A36", "--help 的退出码与 commands 声明的一致",
+                  rc36 == 0 and line and not missing,
+                  "声明=%s 缺失=%s" % (codes, missing or "无"))
+        except Exception as exc:
+            check("A36", "--help 的退出码与 commands 声明的一致", False,
+                  "parse: %s" % exc)
 
     finally:
         shutil.rmtree(lib, ignore_errors=True)
