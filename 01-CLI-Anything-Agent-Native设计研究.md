@@ -74,6 +74,22 @@ HARNESS.md「Principles & Rules」标注为 *non-negotiable*：
 | 无参行为 | argparse 报错 rc=2 | argparse 报错 rc=2 | 都改为自述卡片 rc=0 |
 | 编码确定性 | 未处理（cp936 控制台 + UTF-8 输出） | 已 `reconfigure` | kb.bat 加代码页守卫 |
 
+### 这张表的执行结果（2026-12-05 收口）
+
+七条动作全部落地，逐条有机器判据：
+
+| 动作 | 结果 | 判据 |
+| --- | --- | --- |
+| skills.py 补齐剩余 `--json` | 13/13 子命令全支持（原 3/10） | A1 / A3 / A12 |
+| 各加一个内省命令 | `skills.py status`、`kb doctor` | A2 / A8 |
+| kb.bat 回退时打 WARN | 解释器回退与能力表漂移都打 WARN 到 stderr，不静默 | A8 / A20 |
+| 幂等 | 刻意不改 `index` 的 `generated_at`（已知例外，见下） | A2 |
+| 补 epilog 退出码契约 | `0/1/2` 写进 `--help` 与模块 docstring | A5 / A6 |
+| 无参改自述卡片 rc=0 | 两个 CLI 都是；带 `--json` 则返回目录 | A1 / A4 |
+| kb.bat 代码页守卫 | `chcp 65001` + 退出还原；重定向后 UTF-8 可解析 | A10 |
+
+唯一**未执行**的是「幂等」这条：`index` 每次仍会改 `generated_at`。这是 01 里就记录为例外的已知偏离 —— `check` 只看 sha1，业务语义上是幂等的，只是文件字节不幂等。不修，因为改它会影响既有的"索引新鲜度"判断。
+
 ## 七、出处
 
 - `https://clianything.org/` —— 四主张、七阶段摘要、FAQ（"Every generated command supports a `--json` flag"）
