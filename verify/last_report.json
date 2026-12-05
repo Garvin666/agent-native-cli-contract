@@ -1,0 +1,84 @@
+{
+  "passed": 13,
+  "total": 13,
+  "results": [
+    {
+      "id": "A1",
+      "desc": "commands --json 可解析且 12 条",
+      "ok": true,
+      "detail": "rc=0 names=12"
+    },
+    {
+      "id": "A2",
+      "desc": "commands --json 连跑两次逐字节一致",
+      "ok": true,
+      "detail": "6578 vs 6578 bytes"
+    },
+    {
+      "id": "A3",
+      "desc": "commands --verify 四项全绿",
+      "ok": true,
+      "detail": "rc=0 {\"meta_complete\": true, \"json_supported\": true, \"no_duplicates\": true, \"side_effect_known\": true}"
+    },
+    {
+      "id": "A4",
+      "desc": "skills.py --json 等价于 commands --json",
+      "ok": true,
+      "detail": "6578 vs 6578 bytes"
+    },
+    {
+      "id": "A5",
+      "desc": "用法错误 --json 出错误信封",
+      "ok": true,
+      "detail": "rc=2 error=usage"
+    },
+    {
+      "id": "A6",
+      "desc": "人类模式用法错误：错误行一致、stdout 为空",
+      "ok": true,
+      "detail": "rc=2/2 msg_same=True usage_bytes=194/212（usage 含命令表，预期变）"
+    },
+    {
+      "id": "A7",
+      "desc": "list/check/stat/harvest 人类输出逐字节一致",
+      "ok": true,
+      "detail": "list:same check:same stat:same harvest:same"
+    },
+    {
+      "id": "A8",
+      "desc": "kb doctor --json 能力表 7+5=12",
+      "ok": true,
+      "detail": "rc=0 sup=7 uns=5 stale=False"
+    },
+    {
+      "id": "A9",
+      "desc": "kb verify --json 被拦截并出错误信封",
+      "ok": true,
+      "detail": "rc=2 error=json_unsupported"
+    },
+    {
+      "id": "A10",
+      "desc": "kb stats --json 为合法 UTF-8 JSON",
+      "ok": true,
+      "detail": "rc=0 bytes=1147"
+    },
+    {
+      "id": "A11",
+      "desc": "check / eval 门禁仍 PASS",
+      "ok": true,
+      "detail": "check rc=0 eval rc=0"
+    },
+    {
+      "id": "A12",
+      "desc": "全局 --json 在子命令之前也生效",
+      "ok": true,
+      "detail": "rc=0/0 789/789 bytes"
+    },
+    {
+      "id": "N1",
+      "desc": "阴性对照：删 meta 后自检必须红",
+      "ok": true,
+      "detail": "rc=1 ok=False meta_red=True"
+    }
+  ]
+}

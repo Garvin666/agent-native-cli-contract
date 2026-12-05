@@ -5,7 +5,7 @@ meta:
   任务层级: L2
   确认表: 用户当次指令（研究 → 改进两个 CLI → 先 git init）
   验证信号: ①git 有提交 ②kb.bat doctor / skills.py status 可跑且 --json 可解析 ③旧输出逐字节对比无回退 ④check 与 eval 门禁仍 PASS
-  复盘沉淀: 待收尾填写
+  复盘沉淀: P0 已落地，13/13 判据 PASS；偏差 3 处已回填设计稿 v1.2（目录 11→12、A6 改为错误行一致、行数回填）。P1（--fields / not_found 建议 / --schema）未做。
   入口判定:
     category: code
     distribution: {code: 0.9, content: 0.1, chat: 0.0}
@@ -102,8 +102,8 @@ steps:
     输入: 新旧两版 CLI
     预期产出: 对比记录
     验证方式: check/eval 门禁 PASS；故意坏一条判红后恢复
-    状态: 待办
-    交付物: 04-差距审计与验证记录.md
+    状态: 完成
+    交付物: 04-P0验收记录.md
     模型档位: mid
   - id: 5
     做什么: 提交并沉淀记忆
@@ -126,7 +126,7 @@ steps:
     输入: 03-P0接口加固设计方案.md
     预期产出: 三个小改动 + 验收脚本
     验证方式: 12 条机器判据全过；人类输出逐字节不变
-    状态: 待办
+    状态: 完成
     交付物: skills.py / kb.bat / SKILL.md
     模型档位: strong
   - id: 8
