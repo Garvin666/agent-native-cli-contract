@@ -52,16 +52,16 @@ def brief(b: bytes, n: int = 80) -> str:
 
 
 def main() -> int:
-    # A1 目录可解析、12 条
+    # A1 目录可解析、13 条
     rc, out, err = run_skills(["commands", "--json"])
     try:
         cat = jload(out)
         names = [c["name"] for c in cat["commands"]]
-        check("A1", "commands --json 可解析且 12 条",
-              rc == 0 and len(names) == 12, "rc=%d names=%d" % (rc, len(names)))
+        check("A1", "commands --json 可解析且 13 条",
+              rc == 0 and len(names) == 13, "rc=%d names=%d" % (rc, len(names)))
     except Exception as exc:
         cat = None
-        check("A1", "commands --json 可解析且 12 条", False, "parse: %s" % exc)
+        check("A1", "commands --json 可解析且 13 条", False, "parse: %s" % exc)
 
     # A2 连跑两次逐字节一致
     rc2, out2, _ = run_skills(["commands", "--json"])
@@ -168,6 +168,72 @@ def main() -> int:
     check("A12", "全局 --json 在子命令之前也生效",
           rc12a == rc12b == 0 and out12a == out12b,
           "rc=%d/%d %d/%d bytes" % (rc12a, rc12b, len(out12a), len(out12b)))
+
+    # A13 --fields 裁剪：两条体积线（id,name <1KB；id,name,summary ≤2.7KB）
+    rc0, out0, _ = run_skills(["list", "--json"])
+    rc13a, out13a, _ = run_skills(["list", "--json", "--fields", "id,name"])
+    rc13b, out13b, _ = run_skills(["list", "--json", "--fields", "id,name,summary"])
+    try:
+        d13 = jload(out13b)
+        keys_ok = all(list(r) == ["id", "name", "summary"] for r in d13)
+        cut = (1 - len(out13b) / len(out0)) * 100 if out0 else 0
+        check("A13", "--fields 裁剪：id,name <1KB；id,name,summary ≤2.7KB",
+              rc13a == rc13b == 0 and len(out13a) < 1024
+              and len(out13b) <= 2700 and len(d13) == 15 and keys_ok,
+              "全量=%dB id,name=%dB id,name,summary=%dB (-%.0f%%)"
+              % (len(out0), len(out13a), len(out13b), cut))
+    except Exception as exc:
+        check("A13", "--fields 裁剪：id,name <1KB；id,name,summary ≤2.7KB",
+              False, "parse: %s" % exc)
+
+    # A14 未知字段必须报错
+    rc14, out14, _ = run_skills(["list", "--json", "--fields", "id,bogus"])
+    try:
+        d14 = jload(out14)
+        check("A14", "未知字段报 unknown_field",
+              rc14 == 2 and d14.get("error") == "unknown_field",
+              "rc=%d error=%s" % (rc14, d14.get("error")))
+    except Exception as exc:
+        check("A14", "未知字段报 unknown_field", False, "parse: %s" % exc)
+
+    # A15 show 未找到给近似 id
+    rc15, out15, _ = run_skills(["show", "kb-serch", "--json"])
+    try:
+        d15 = jload(out15)
+        check("A15", "show 未找到给近似 id",
+              rc15 == 2 and d15.get("error") == "not_found"
+              and "kb-search" in d15.get("suggestions", []),
+              "rc=%d sugg=%s" % (rc15, d15.get("suggestions")))
+    except Exception as exc:
+        check("A15", "show 未找到给近似 id", False, "parse: %s" % exc)
+
+    # A16 schema 形状（MCP inputSchema）
+    rc16, out16, _ = run_skills(["schema", "find", "--json"])
+    try:
+        d16 = jload(out16)
+        sch = d16.get("inputSchema", {})
+        check("A16", "schema find 给出 inputSchema",
+              rc16 == 0 and sch.get("required") == ["query"]
+              and "k" in sch.get("properties", {}) and "json" not in sch.get("properties", {}),
+              "rc=%d props=%s" % (rc16, list(sch.get("properties", {}))))
+    except Exception as exc:
+        check("A16", "schema find 给出 inputSchema", False, "parse: %s" % exc)
+
+    # A17 schema 未知命令给建议
+    rc17, out17, _ = run_skills(["schema", "nosuch", "--json"])
+    try:
+        d17 = jload(out17)
+        check("A17", "schema 未知命令报 unknown_command",
+              rc17 == 2 and d17.get("error") == "unknown_command",
+              "rc=%d sugg=%s" % (rc17, d17.get("suggestions")))
+    except Exception as exc:
+        check("A17", "schema 未知命令报 unknown_command", False, "parse: %s" % exc)
+
+    # A18 --fields 不与 --json 同用必须报错
+    rc18, out18, err18 = run_skills(["list", "--fields", "id"])
+    check("A18", "--fields 缺 --json 时报用法错误",
+          rc18 == 2 and out18 == b"" and b"--fields" in err18,
+          "rc=%d stderr=%s" % (rc18, brief(err18, 50)))
 
     # 阴性对照：删掉一条 COMMAND_META，自检必须红
     tmp = Path(tempfile.mkdtemp(prefix="skills_neg_"))

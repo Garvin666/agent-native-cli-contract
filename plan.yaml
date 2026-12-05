@@ -5,7 +5,7 @@ meta:
   任务层级: L2
   确认表: 用户当次指令（研究 → 改进两个 CLI → 先 git init）
   验证信号: ①git 有提交 ②kb.bat doctor / skills.py status 可跑且 --json 可解析 ③旧输出逐字节对比无回退 ④check 与 eval 门禁仍 PASS
-  复盘沉淀: P0 已落地，13/13 判据 PASS；偏差 3 处已回填设计稿 v1.2（目录 11→12、A6 改为错误行一致、行数回填）。P1（--fields / not_found 建议 / --schema）未做。
+  复盘沉淀: P0 + P1 均已落地，19/19 判据 PASS（A1–A18 + N1）。偏差 5 处已回填设计稿（P0 三处：目录 11→12、A6 改为错误行一致、行数回填；P1 两处：--fields 体积线由 <2KB 改为 836B/2606B 两条线、命令数 12→13）。一次真实事故：LIST_FIELDS 常量与 check 的 C3 规则同名覆盖，已改名 LIST_OUTPUT_FIELDS/FIND_OUTPUT_FIELDS，教训写入设计稿 13.4。P2 候选（--compact / schema 批量导出 / commands 体积治理）未开工。
   入口判定:
     category: code
     distribution: {code: 0.9, content: 0.1, chat: 0.0}
@@ -136,4 +136,12 @@ steps:
     验证方式: 每个改动有 JSON 样例与机器判据；列出待拍板项
     状态: 完成
     交付物: 03-P0接口加固设计方案.md
+    模型档位: strong
+  - id: 9
+    做什么: 落地 P1（--fields 字段裁剪 / not_found 给近似 id / schema <命令> 出 inputSchema）
+    输入: 03-P0接口加固设计方案.md 第十三节
+    预期产出: skills.py 1.2.0 → 1.3.0；验收脚本扩 A13–A18
+    验证方式: 体积两条线达标（id,name 836B / id,name,summary 2606B）；未知字段与未知命令均出错误信封带建议；19/19 PASS
+    状态: 完成
+    交付物: skills.py / skills.SKILL.md / 04-P0验收记录.md / verify/verify_contract.py
     模型档位: strong

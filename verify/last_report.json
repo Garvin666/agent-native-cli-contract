@@ -1,18 +1,18 @@
 {
-  "passed": 13,
-  "total": 13,
+  "passed": 19,
+  "total": 19,
   "results": [
     {
       "id": "A1",
-      "desc": "commands --json 可解析且 12 条",
+      "desc": "commands --json 可解析且 13 条",
       "ok": true,
-      "detail": "rc=0 names=12"
+      "detail": "rc=0 names=13"
     },
     {
       "id": "A2",
       "desc": "commands --json 连跑两次逐字节一致",
       "ok": true,
-      "detail": "6578 vs 6578 bytes"
+      "detail": "7149 vs 7149 bytes"
     },
     {
       "id": "A3",
@@ -24,7 +24,7 @@
       "id": "A4",
       "desc": "skills.py --json 等价于 commands --json",
       "ok": true,
-      "detail": "6578 vs 6578 bytes"
+      "detail": "7149 vs 7149 bytes"
     },
     {
       "id": "A5",
@@ -36,7 +36,7 @@
       "id": "A6",
       "desc": "人类模式用法错误：错误行一致、stdout 为空",
       "ok": true,
-      "detail": "rc=2/2 msg_same=True usage_bytes=194/212（usage 含命令表，预期变）"
+      "detail": "rc=2/2 msg_same=True usage_bytes=179/204（usage 含命令表，预期变）"
     },
     {
       "id": "A7",
@@ -73,6 +73,42 @@
       "desc": "全局 --json 在子命令之前也生效",
       "ok": true,
       "detail": "rc=0/0 789/789 bytes"
+    },
+    {
+      "id": "A13",
+      "desc": "--fields 裁剪：id,name <1KB；id,name,summary ≤2.7KB",
+      "ok": true,
+      "detail": "全量=5304B id,name=836B id,name,summary=2606B (-51%)"
+    },
+    {
+      "id": "A14",
+      "desc": "未知字段报 unknown_field",
+      "ok": true,
+      "detail": "rc=2 error=unknown_field"
+    },
+    {
+      "id": "A15",
+      "desc": "show 未找到给近似 id",
+      "ok": true,
+      "detail": "rc=2 sugg=['kb-search', 'oss-recheck']"
+    },
+    {
+      "id": "A16",
+      "desc": "schema find 给出 inputSchema",
+      "ok": true,
+      "detail": "rc=0 props=['query', 'k', 'min_score', 'min_margin', 'high_score', 'fields']"
+    },
+    {
+      "id": "A17",
+      "desc": "schema 未知命令报 unknown_command",
+      "ok": true,
+      "detail": "rc=2 sugg=['schema', 'show']"
+    },
+    {
+      "id": "A18",
+      "desc": "--fields 缺 --json 时报用法错误",
+      "ok": true,
+      "detail": "rc=2 stderr=list: --fields 需要与 --json 同用"
     },
     {
       "id": "N1",
