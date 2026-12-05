@@ -174,3 +174,19 @@ steps:
     状态: 完成
     交付物: skills.py / skills.SKILL.md / 04-P0验收记录.md
     模型档位: strong
+  - id: 13
+    做什么: 落地 P4 三项真实接口缺口（--dry-run / auto 默认不写台账 / index 幂等）
+    输入: 03 设计稿第十五节；Garvin 10:47「都做了」
+    预期产出: skills.py 3.0.0；三写命令均可预演；side_effect_opt_in + supports_dry_run；退出码 3
+    验证方式: A27 预演零落盘；A28 连跑两次 sha256 与 mtime_ns 均不变；A29/A30 auto 默认不写、--log 才写；A31 record 预演不写；A32 异常出信封 rc=3；A33 目录区分能写/默认写；N2 阴性对照；35/35 PASS
+    状态: 完成
+    交付物: skills.py / skills.SKILL.md / 03 第十五节 / 04 第八节 / verify/verify_contract.py
+    模型档位: strong
+  - id: 14
+    做什么: 验收时发现并修掉两处漏口（--root 指库外崩 traceback / 未预期异常无 JSON 出口）
+    输入: A27–A33 需要在临时副本上跑，逼出 relative_to 崩溃；随后压测异常路径
+    预期产出: _rel() 库外退回绝对路径；main() 兜底出 skills.error/v1 + error:internal；退出码 3
+    验证方式: A32 rc=3 且 stdout 可解析、stderr 有堆栈；N1/N2 仍绿（N1 曾被新引入的 KeyError 打红，已修）
+    状态: 完成
+    交付物: skills.py / 04 第八节 8.2 / 03 第十五节 15.4
+    模型档位: strong

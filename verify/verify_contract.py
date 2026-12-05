@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""接口契约验收：A1–A26 + 一条阴性对照。
+"""接口契约验收：A1–A33 + 两条阴性对照。
 
-覆盖四段：
+覆盖五段：
   A1–A12  P0：命令目录、错误信封、kb 能力表、人类输出零回退
   A13–A18 P1：--fields、not_found 建议、schema
   A19–A25 P2：degraded 布尔化、版本钉、--compact、schema --all、commands --fields
   A26     P3：commands 去掉 args（参数只从 schema 取）
+  A27–A33 P4：--dry-run 零落盘、auto 默认不写台账、index 幂等、
+               未预期异常出信封、目录区分「能写/默认写」
 
 用法：
     export SKILLS_PY=/path/to/skills.py
@@ -18,6 +20,10 @@
 判据全部是"跑出来的"，不看代码推断。任何一条 FAIL 退出码为 1。
 报告同时写到 verify/last_report.json，便于 04 文档引用。
 
+P4 那七条在**临时副本**上跑（真库的索引与台账一个字节都不动）——"验收不得
+改变被测对象"是前提，不是讲究。两条阴性对照分别证明 meta_complete 与
+writers_can_dry_run 不是空判据。
+
 ⚠ 这是一套**本机验收夹具**，不是通用测试套件：它需要两个真实的 CLI 与历史
 快照才能跑。缺夹具时脚本直接退出 2 并说明缺什么，**不会**降级成 SKIP 后
 假装通过 —— "未检测"报成"通过"比不检测更糟。
@@ -25,6 +31,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -110,15 +117,24 @@ def main() -> int:
           rc == rc2 == 0 and out == out2, "%d vs %d bytes" % (len(out), len(out2)))
 
     # A3 自检全绿
+    # 判据不写死条数：契约会加检查项（P4 就多了 writers_can_dry_run），
+    # 写死「== 4」等于每加一项就得改验收脚本，改多了就没人信它了。
+    # 改成「原有四项必须仍在且全绿，允许新增」，并单列必须存在的检查名。
     rc3, out3, _ = run_skills(["commands", "--json", "--verify"])
+    REQUIRED_CHECKS = {"meta_complete", "json_supported", "no_duplicates",
+                       "side_effect_known"}
     try:
         d3 = jload(out3)
         checks = {c["name"]: c["ok"] for c in d3.get("checks", [])}
-        check("A3", "commands --verify 四项全绿",
-              rc3 == 0 and d3["ok"] and len(checks) == 4 and all(checks.values()),
-              "rc=%d %s" % (rc3, json.dumps(checks, ensure_ascii=False)))
+        ok3 = (rc3 == 0 and d3["ok"] and checks
+               and REQUIRED_CHECKS <= set(checks)
+               and all(checks.values()))
+        check("A3", "commands --verify 全部自检为绿（原有四项必在）",
+              ok3, "rc=%d n=%d %s" % (rc3, len(checks),
+                                     json.dumps(checks, ensure_ascii=False)))
     except Exception as exc:
-        check("A3", "commands --verify 四项全绿", False, "parse: %s" % exc)
+        check("A3", "commands --verify 全部自检为绿（原有四项必在）", False,
+              "parse: %s" % exc)
 
     # A4 skills.py --json 与 commands --json 等价
     rc4, out4, _ = run_skills(["--json"])
@@ -393,6 +409,140 @@ def main() -> int:
         check("A26", "commands 不含 args 且 <=4KB；参数仍可由 schema --all 取到", False,
               "parse: %s; out=%s" % (exc, brief(out26)))
 
+    # ---------- P4：预演 / 默认副作用 / 幂等 ----------
+    # 全部在临时副本上跑。真库的 _index.json 与两个 .jsonl 台账一个字节都不动：
+    # "验收不得改变被测对象"是前提，否则第二遍跑出来的结论不可信。
+    def nlines(p: Path) -> int:
+        return len(p.read_text(encoding="utf-8").splitlines()) if p.exists() else 0
+
+    lib = Path(tempfile.mkdtemp(prefix="skills_lib_"))
+    try:
+        for sub in SKILLS.parent.iterdir():
+            if sub.is_dir() and sub.name != "__pycache__":
+                shutil.copytree(sub, lib / sub.name)
+        for f in SKILLS.parent.glob("SKILL.md"):
+            shutil.copy2(f, lib / f.name)
+        idx = lib / "_index.json"
+        dec = lib / "_decisions.jsonl"
+        use = lib / "_usage.jsonl"
+        # 索引必须"不存在"才能验出 would_write=true 时也不落盘
+        if idx.exists():
+            idx.unlink()
+
+        # A27 --dry-run 报"会写"但真的一个字节都不写
+        rc27, out27, _ = run_skills(["--root", lib, "index", "--dry-run", "--json"])
+        try:
+            d27 = jload(out27)
+            check("A27", "index --dry-run 报 would_write=true 且不落盘",
+                  rc27 == 0 and d27.get("would_write") is True and not idx.exists(),
+                  "rc=%d would_write=%s 落盘=%s"
+                  % (rc27, d27.get("would_write"), idx.exists()))
+        except Exception as exc:
+            check("A27", "index --dry-run 报 would_write=true 且不落盘", False,
+                  "parse: %s; out=%s" % (exc, brief(out27)))
+
+        # A28 幂等：第二次 unchanged=true，且文件既没换内容也没换 mtime
+        rc28a, _, _ = run_skills(["--root", lib, "index", "--json"])
+        sha1, mt1 = hashlib.sha256(idx.read_bytes()).hexdigest(), idx.stat().st_mtime_ns
+        rc28b, out28, _ = run_skills(["--root", lib, "index", "--json"])
+        sha2, mt2 = hashlib.sha256(idx.read_bytes()).hexdigest(), idx.stat().st_mtime_ns
+        try:
+            d28 = jload(out28)
+            check("A28", "index 幂等：第二次 unchanged=true，字节与 mtime 都不变",
+                  rc28a == rc28b == 0 and d28.get("unchanged") is True
+                  and sha1 == sha2 and mt1 == mt2,
+                  "rc=%d/%d unchanged=%s sha=%s mtime_same=%s"
+                  % (rc28a, rc28b, d28.get("unchanged"), sha1[:8], mt1 == mt2))
+        except Exception as exc:
+            check("A28", "index 幂等：第二次 unchanged=true，字节与 mtime 都不变", False,
+                  "parse: %s; out=%s" % (exc, brief(out28)))
+
+        # A29 auto 是读命令：默认不写台账
+        n0 = nlines(dec)
+        rc29, out29, _ = run_skills(["--root", lib, "auto", "写个爬虫抓数据", "--json"])
+        n1 = nlines(dec)
+        try:
+            d29 = jload(out29)
+            check("A29", "auto 默认不写台账（logged=false，行数不变）",
+                  rc29 == 0 and d29.get("logged") is False and n1 == n0,
+                  "rc=%d logged=%s 行数=%d→%d" % (rc29, d29.get("logged"), n0, n1))
+        except Exception as exc:
+            check("A29", "auto 默认不写台账（logged=false，行数不变）", False,
+                  "parse: %s; out=%s" % (exc, brief(out29)))
+
+        # A30 --log 才写；--log --dry-run 仍然不写，但要预告会写什么
+        rc30a, out30a, _ = run_skills(["--root", lib, "auto", "写个爬虫抓数据",
+                                       "--log", "--json"])
+        n2 = nlines(dec)
+        rc30b, out30b, _ = run_skills(["--root", lib, "auto", "写个爬虫抓数据",
+                                       "--log", "--dry-run", "--json"])
+        n3 = nlines(dec)
+        try:
+            d30a, d30b = jload(out30a), jload(out30b)
+            check("A30", "auto --log 才写（+1 行）；--log --dry-run 不写但预告",
+                  rc30a == rc30b == 0 and d30a.get("logged") is True and n2 == n1 + 1
+                  and d30b.get("dry_run") is True and d30b.get("logged") is False
+                  and isinstance(d30b.get("would_append"), dict) and n3 == n2,
+                  "log=%s %d→%d; dry=%s %d→%d"
+                  % (d30a.get("logged"), n1, n2,
+                     isinstance(d30b.get("would_append"), dict), n2, n3))
+        except Exception as exc:
+            check("A30", "auto --log 才写（+1 行）；--log --dry-run 不写但预告", False,
+                  "parse: %s; out=%s" % (exc, brief(out30b)))
+
+        # A31 record --dry-run 不写（给出待追加那一行）；真跑 +1
+        u0 = nlines(use)
+        rc31a, out31a, _ = run_skills(["--root", lib, "record", "kb-search",
+                                       "--dry-run", "--json"])
+        u1 = nlines(use)
+        rc31b, out31b, _ = run_skills(["--root", lib, "record", "kb-search", "--json"])
+        u2 = nlines(use)
+        try:
+            d31a = jload(out31a)
+            check("A31", "record --dry-run 不写（给出待写行）；真跑 +1",
+                  rc31a == rc31b == 0 and d31a.get("would_append") is True
+                  and isinstance(d31a.get("line"), str) and u1 == u0 and u2 == u1 + 1,
+                  "dry=%d→%d real=%d→%d" % (u0, u1, u1, u2))
+        except Exception as exc:
+            check("A31", "record --dry-run 不写（给出待写行）；真跑 +1", False,
+                  "parse: %s; out=%s" % (exc, brief(out31a)))
+
+        # A32 未预期异常也给可解析出口：rc=3 + skills.error/v1，而不是只有 traceback
+        bad_root = lib / "no_such_dir" / "deeper"
+        rc32, out32, err32 = run_skills(["--root", bad_root, "record", "kb-search",
+                                         "--json"])
+        try:
+            d32 = jload(out32)
+            check("A32", "未预期异常出 internal 信封（rc=3，stdout 可解析）",
+                  rc32 == 3 and d32.get("schema") == "skills.error/v1"
+                  and d32.get("error") == "internal" and err32,
+                  "rc=%d error=%s stderr=%d B"
+                  % (rc32, d32.get("error"), len(err32)))
+        except Exception as exc:
+            check("A32", "未预期异常出 internal 信封（rc=3，stdout 可解析）", False,
+                  "stdout 不可解析: %s" % brief(out32))
+
+        # A33 目录把"能写"和"默认写"分开，三个写命令都标了可预演
+        rc33, out33, _ = run_skills(["commands", "--json"])
+        try:
+            by33 = {c["name"]: c for c in jload(out33)["commands"]}
+            ok33 = (all(by33[n]["supports_dry_run"] for n in ("index", "auto", "record"))
+                    and not by33["list"]["supports_dry_run"]
+                    and by33["auto"]["side_effect"] == "none"
+                    and by33["auto"]["side_effect_opt_in"] == "writes_ledger"
+                    and by33["index"]["side_effect"] == "writes_index"
+                    and by33["record"]["side_effect"] == "writes_ledger")
+            check("A33", "目录区分「默认只读」与「加开关才写」，写命令均可预演",
+                  rc33 == 0 and ok33,
+                  "auto=%s/+%s index=%s record=%s"
+                  % (by33["auto"]["side_effect"], by33["auto"]["side_effect_opt_in"],
+                     by33["index"]["side_effect"], by33["record"]["side_effect"]))
+        except Exception as exc:
+            check("A33", "目录区分「默认只读」与「加开关才写」，写命令均可预演", False,
+                  "parse: %s; out=%s" % (exc, brief(out33)))
+    finally:
+        shutil.rmtree(lib, ignore_errors=True)
+
     # 阴性对照：删掉一条 COMMAND_META，自检必须红
     tmp = Path(tempfile.mkdtemp(prefix="skills_neg_"))
     try:
@@ -414,6 +564,34 @@ def main() -> int:
                   "rc=%d ok=%s meta_red=%s" % (rcn, dn.get("ok"), meta_red))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+    # 阴性对照：摘掉 index 的 --dry-run，writers_can_dry_run 必须红。
+    # 不加这条，A33 里的 supports_dry_run 断言可能永远为真而无人察觉。
+    tmp2 = Path(tempfile.mkdtemp(prefix="skills_neg2_"))
+    try:
+        src2 = SKILLS.read_text(encoding="utf-8")
+        # 正则必须吃掉整行缩进，否则上一行剩下的 4 个空格会和下一行拼成 8 个，
+        # 造出 IndentationError —— 那样测的就不是"自检会不会红"，而是"我正则写没写对"。
+        broken2 = re.sub(r'[ \t]*p\.add_argument\("--dry-run".*?\)\n', "", src2,
+                         count=1, flags=re.S)
+        if broken2 == src2:
+            check("N2", "阴性对照：摘掉 --dry-run 后自检必须红", False, "regex 未命中")
+        else:
+            p2 = tmp2 / "skills.py"
+            p2.write_text(broken2, encoding="utf-8")
+            rc2n, out2n, _ = run([PY, p2, "commands", "--json", "--verify"])
+            try:
+                d2n = jload(out2n)
+                red2 = any(c["name"] == "writers_can_dry_run" and not c["ok"]
+                           for c in d2n.get("checks", []))
+                check("N2", "阴性对照：摘掉 --dry-run 后自检必须红",
+                      rc2n == 1 and d2n.get("ok") is False and red2,
+                      "rc=%d ok=%s writers_red=%s" % (rc2n, d2n.get("ok"), red2))
+            except Exception as exc:
+                check("N2", "阴性对照：摘掉 --dry-run 后自检必须红", False,
+                      "parse: %s; out=%s" % (exc, brief(out2n)))
+    finally:
+        shutil.rmtree(tmp2, ignore_errors=True)
 
     width = max(len(r["id"]) for r in results)
     for r in results:

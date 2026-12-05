@@ -69,7 +69,7 @@ HARNESS.md「Principles & Rules」标注为 *non-negotiable*：
 | 全命令 `--json` | 透传 kbpipe（已覆盖 7/12 子命令） | 3/10 子命令有 `--json` | skills.py 补齐剩余 7 个 |
 | 内省命令 | **无** | **无**（`stat` 是台账统计，非状态） | 各加一个 `doctor` / `status` |
 | 失败必响 | **静默三级回退**解释器 | 基本达标 | kb.bat 回退时打 WARN |
-| 幂等 | 透传 | `index` 每次改 `generated_at` | 不改（`check` 只看 sha1，已幂等） |
+| 幂等 | 透传 | `index` 每次改 `generated_at` | ~~不改~~ → P4 已改（内容指纹相同则一字节不写） |
 | 自描述 | 透传 `--help` | `--help` 无退出码契约 | 补 epilog |
 | 无参行为 | argparse 报错 rc=2 | argparse 报错 rc=2 | 都改为自述卡片 rc=0 |
 | 编码确定性 | 未处理（cp936 控制台 + UTF-8 输出） | 已 `reconfigure` | kb.bat 加代码页守卫 |
@@ -83,12 +83,20 @@ HARNESS.md「Principles & Rules」标注为 *non-negotiable*：
 | skills.py 补齐剩余 `--json` | 13/13 子命令全支持（原 3/10） | A1 / A3 / A12 |
 | 各加一个内省命令 | `skills.py status`、`kb doctor` | A2 / A8 |
 | kb.bat 回退时打 WARN | 解释器回退与能力表漂移都打 WARN 到 stderr，不静默 | A8 / A20 |
-| 幂等 | 刻意不改 `index` 的 `generated_at`（已知例外，见下） | A2 |
-| 补 epilog 退出码契约 | `0/1/2` 写进 `--help` 与模块 docstring | A5 / A6 |
+| 幂等 | P4 补做：`index` 内容指纹相同就不重写，`generated_at` 与 mtime 都不动 | A2 / A28 |
+| 补 epilog 退出码契约 | `0/1/2` 写进 `--help` 与模块 docstring；P4 增补 `3=internal_error` | A5 / A6 / A32 |
 | 无参改自述卡片 rc=0 | 两个 CLI 都是；带 `--json` 则返回目录 | A1 / A4 |
 | kb.bat 代码页守卫 | `chcp 65001` + 退出还原；重定向后 UTF-8 可解析 | A10 |
 
-唯一**未执行**的是「幂等」这条：`index` 每次仍会改 `generated_at`。这是 01 里就记录为例外的已知偏离 —— `check` 只看 sha1，业务语义上是幂等的，只是文件字节不幂等。不修，因为改它会影响既有的"索引新鲜度"判断。
+**七条全部执行完毕（2026-12-05 P4 收口）。**
+
+「幂等」这条最初是刻意留的例外：`index` 每次改 `generated_at`，`check` 只看 sha1，
+业务语义上幂等、文件字节不幂等。当时的理由是「改它会影响既有的索引新鲜度判断」。
+
+P4 把它补了，而且那个理由站不住：**新鲜度该看技能有没有变，不该看索引文件什么时候被摸过。**
+改法是算内容指纹（`sort_keys` 后 sha1，排除 `generated_at`），指纹相同就不写——
+`generated_at` 保留首次写入时刻，mtime 也不动。想让索引「看起来新」不是需求，
+让 Agent 重试时拿到同样的字节才是。判据 A28（连跑两次 sha256 与 `mtime_ns` 都不变）。
 
 ## 七、出处
 

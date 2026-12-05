@@ -1,6 +1,6 @@
 {
-  "passed": 27,
-  "total": 27,
+  "passed": 35,
+  "total": 35,
   "results": [
     {
       "id": "A1",
@@ -12,19 +12,19 @@
       "id": "A2",
       "desc": "commands --json 连跑两次逐字节一致",
       "ok": true,
-      "detail": "3342 vs 3342 bytes"
+      "detail": "3823 vs 3823 bytes"
     },
     {
       "id": "A3",
-      "desc": "commands --verify 四项全绿",
+      "desc": "commands --verify 全部自检为绿（原有四项必在）",
       "ok": true,
-      "detail": "rc=0 {\"meta_complete\": true, \"json_supported\": true, \"no_duplicates\": true, \"side_effect_known\": true}"
+      "detail": "rc=0 n=5 {\"meta_complete\": true, \"json_supported\": true, \"no_duplicates\": true, \"side_effect_known\": true, \"writers_can_dry_run\": true}"
     },
     {
       "id": "A4",
       "desc": "skills.py --json 等价于 commands --json",
       "ok": true,
-      "detail": "3342 vs 3342 bytes"
+      "detail": "3823 vs 3823 bytes"
     },
     {
       "id": "A5",
@@ -36,7 +36,7 @@
       "id": "A6",
       "desc": "人类模式用法错误：错误行一致、stdout 为空",
       "ok": true,
-      "detail": "rc=2/2 msg_same=True usage_bytes=179/204（usage 含命令表，预期变）"
+      "detail": "rc=2/2 msg_same=True usage_bytes=160/204（usage 含命令表，预期变）"
     },
     {
       "id": "A7",
@@ -138,13 +138,13 @@
       "id": "A23",
       "desc": "schema --all 给 13 条 inputSchema，且体积小于 commands --json",
       "ok": true,
-      "detail": "rc=0 cmds=13 schema_all=2484B commands=3342B"
+      "detail": "rc=0 cmds=13 schema_all=2631B commands=3823B"
     },
     {
       "id": "A24",
       "desc": "commands --fields 裁剪生效且 <=2KB",
       "ok": true,
-      "detail": "rc=0 rows=13 keys=['name', 'side_effect', 'summary'] bytes=1689"
+      "detail": "rc=0 rows=13 keys=['name', 'side_effect', 'summary'] bytes=1750"
     },
     {
       "id": "A25",
@@ -156,13 +156,61 @@
       "id": "A26",
       "desc": "commands 不含 args 且 <=4KB；参数仍可由 schema --all 取到",
       "ok": true,
-      "detail": "rc=0 keys=['exit_codes', 'name', 'side_effect', 'summary', 'supports_json', 'usage'] bytes=3342 schema_cmds=13"
+      "detail": "rc=0 keys=['exit_codes', 'name', 'side_effect', 'side_effect_opt_in', 'summary', 'supports_dry_run', 'supports_json', 'usage'] bytes=3823 schema_cmds=13"
+    },
+    {
+      "id": "A27",
+      "desc": "index --dry-run 报 would_write=true 且不落盘",
+      "ok": true,
+      "detail": "rc=0 would_write=True 落盘=False"
+    },
+    {
+      "id": "A28",
+      "desc": "index 幂等：第二次 unchanged=true，字节与 mtime 都不变",
+      "ok": true,
+      "detail": "rc=0/0 unchanged=True sha=08b84984 mtime_same=True"
+    },
+    {
+      "id": "A29",
+      "desc": "auto 默认不写台账（logged=false，行数不变）",
+      "ok": true,
+      "detail": "rc=0 logged=False 行数=0→0"
+    },
+    {
+      "id": "A30",
+      "desc": "auto --log 才写（+1 行）；--log --dry-run 不写但预告",
+      "ok": true,
+      "detail": "log=True 0→1; dry=True 1→1"
+    },
+    {
+      "id": "A31",
+      "desc": "record --dry-run 不写（给出待写行）；真跑 +1",
+      "ok": true,
+      "detail": "dry=0→0 real=0→1"
+    },
+    {
+      "id": "A32",
+      "desc": "未预期异常出 internal 信封（rc=3，stdout 可解析）",
+      "ok": true,
+      "detail": "rc=3 error=internal stderr=523 B"
+    },
+    {
+      "id": "A33",
+      "desc": "目录区分「默认只读」与「加开关才写」，写命令均可预演",
+      "ok": true,
+      "detail": "auto=none/+writes_ledger index=writes_index record=writes_ledger"
     },
     {
       "id": "N1",
       "desc": "阴性对照：删 meta 后自检必须红",
       "ok": true,
       "detail": "rc=1 ok=False meta_red=True"
+    },
+    {
+      "id": "N2",
+      "desc": "阴性对照：摘掉 --dry-run 后自检必须红",
+      "ok": true,
+      "detail": "rc=1 ok=False writers_red=True"
     }
   ]
 }
