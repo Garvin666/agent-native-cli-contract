@@ -1,0 +1,131 @@
+meta:
+  任务: 研究 CLI-Anything 的 Agent-Native 接口设计，据此改进 kb.bat 与 skills.py
+  工作区根: D:\Github\Agent-Native 接口设计
+  创建时间: 2026-12-05 09:05
+  任务层级: L2
+  确认表: 用户当次指令（研究 → 改进两个 CLI → 先 git init）
+  验证信号: ①git 有提交 ②kb.bat doctor / skills.py status 可跑且 --json 可解析 ③旧输出逐字节对比无回退 ④check 与 eval 门禁仍 PASS
+  复盘沉淀: 待收尾填写
+  入口判定:
+    category: code
+    distribution: {code: 0.9, content: 0.1, chat: 0.0}
+    confidence: 0.9
+    dimensions: {D1: 0.9, D2: 0.8, D3: 0.9, D4: 0.9, D5: 0.8}
+    ambiguity: false
+    route_hint: 代码改造为主，含一份调研文档；走 L2 全流程
+  方法选用:
+    - gap_class: 事实
+      candidates: [{tool: WebFetch/WebSearch, fit_score: 0.9}, {tool: api.github.com 取源文件, fit_score: 0.95}]
+      needs_tool: true
+      confidence: 0.95
+      route_hint: 用 api.github.com 取 HARNESS.md / SKILL.md.template（raw 域超时，api 域可用）
+    - gap_class: 手脚
+      candidates: [{tool: 读本地 kb.bat/skills.py, fit_score: 1.0}, {tool: 直接改文件, fit_score: 0.9}]
+      needs_tool: false
+      confidence: 0.95
+      route_hint: 两个文件均在本地，逐行改，改前 .bak
+    - gap_class: 算力
+      candidates: [{tool: 逐字节对比回归, fit_score: 1.0}]
+      needs_tool: false
+      confidence: 0.9
+      route_hint: 改前后各跑一遍全部子命令，diff stdout
+  检索判定:
+    - source_class: 联网
+      candidates: [{source: HKUDS/CLI-Anything HARNESS.md, fit_score: 0.95}, {source: clianything.org, fit_score: 0.7}]
+      needs_retrieval: true
+      confidence: 0.95
+      route_hint: 已取到 HARNESS.md 全文（36KB）+ SKILL.md 模板 + 站点方法论页
+    - source_class: 本地资产
+      candidates: [{source: 知识库 AGENTS.md / 多宿主接入协议, fit_score: 0.9}, {source: kbpipe cli.py, fit_score: 0.8}]
+      needs_retrieval: true
+      confidence: 0.9
+      route_hint: 已读 AGENTS.md 调用约定、kbpipe 子命令与 --json 现状
+  学习判定:
+    kind: 流程坑
+    distribution: {偏好: 0.1, 领域知识: 0.25, 流程坑: 0.45, 事实: 0.2, 无: 0.0}
+    confidence: 0.45
+    dimensions: {V1: 0.6, V2: 0.5, V3: 0.5, V4: 0.6, V5: 0.5}
+    ambiguity: true
+    route_hint: 待收尾按实际发现决定是否入库
+    needs_learning: true
+  清理:
+    状态: 待办
+  思考判定:
+    verdict: 接受
+    distribution: {接受: 0.85, 修正: 0.15, 澄清: 0.0}
+    confidence: 0.85
+    dimensions: {T1: 0.9, T2: 0.8, T3: 0.8, T4: 0.85}
+    veto: {triggered: false, suspect: false, noul: false, axis: 无, underlying_axis: 无, evidence: 用户明确点名两个文件与调研对象，目标具体可验, alternative: 无, appeal_hint: 无}
+    amendments: []
+    ambiguity: false
+    band: 高
+    needs_human_confirm: false
+    main_judge: A
+    laya: null
+    route_hint: 直接执行
+    前提审计:
+      前提: [kb.bat 与 skills.py 是用户自己维护的两个 Agent 面向 CLI, 改造允许改这两个文件]
+      来源核实: {需要核实: true, 已核实: [两文件路径与内容已读], 未核实: []}
+      遗漏提醒: [改动会落在知识库目录（工作区根之外），已按用户当次指令授权]
+  越界授权:
+    - {路径: E:\ChatGPT\知识库\30-产出\知识库管线设计-2026-10-18\kb.bat, 操作: 修改, 依据: 用户指令「用来改进 kb.bat 和 skills.py」, 时间: 2026-12-05 09:05}
+    - {路径: E:\ChatGPT\知识库\60-技能库\skills.py, 操作: 修改, 依据: 用户指令「用来改进 kb.bat 和 skills.py」, 时间: 2026-12-05 09:05}
+  不可逆副作用: []
+
+steps:
+  - id: 1
+    做什么: 初始化 git 仓库并落盘调研文档
+    输入: CLI-Anything HARNESS.md / SKILL.md.template / clianything.org
+    预期产出: git 仓库 + 调研报告 + 差距审计
+    验证方式: git log 有提交；报告含可核对的原则清单与出处
+    状态: 完成
+    交付物: 01-CLI-Anything-Agent-Native设计研究.md
+    模型档位: strong
+  - id: 2
+    做什么: 改造 kb.bat（doctor 自述 / 编码守卫 / 出声回退 / 无参卡片）
+    输入: 原 kb.bat
+    预期产出: 新版 kb.bat + .bak
+    验证方式: kb doctor / kb doctor --json / kb --help / kb stats --json 全部 rc=0 且 JSON 可解析
+    状态: 完成
+    交付物: E:\ChatGPT\知识库\30-产出\知识库管线设计-2026-10-18\kb.bat
+    模型档位: strong
+  - id: 3
+    做什么: 改造 skills.py（全命令 --json / status / 无参卡片 / 退出码契约）
+    输入: 原 skills.py
+    预期产出: 新版 skills.py + .bak
+    验证方式: 每个子命令 --json 可 json.loads；无 --json 时人类输出与旧版逐字节一致
+    状态: 完成
+    交付物: E:\ChatGPT\知识库\60-技能库\skills.py
+    模型档位: strong
+  - id: 4
+    做什么: 回归与阴性对照
+    输入: 新旧两版 CLI
+    预期产出: 对比记录
+    验证方式: check/eval 门禁 PASS；故意坏一条判红后恢复
+    状态: 待办
+    交付物: 03-差距审计与验证记录.md
+    模型档位: mid
+  - id: 5
+    做什么: 提交并沉淀记忆
+    输入: 全部产物
+    预期产出: commit + 记忆条目
+    验证方式: git status 干净；记忆文件有本轮记录
+    状态: 待办
+    交付物: .git
+    模型档位: cheap
+  - id: 6
+    做什么: 横向调研 GitHub 同类方案，并回头审计已落盘实现
+    输入: GitHub API 元数据 + 8 份原文（mcp2cli / agent-browser / anthropics-skills / clig.dev / MCP Tools / agents.md / Anthropic tools 指南 / CLI-Anything）
+    预期产出: 同类方案总表 + 差异表 + 12 条契约审计 + P0/P1 方向
+    验证方式: 每个结论有出处；B 类项目标注"仅元数据"；审计条目附实测命令与 rc
+    状态: 完成
+    交付物: 02-GitHub同类方案调研与实现方向.md
+    模型档位: strong
+  - id: 7
+    做什么: 落地 P0（commands --json / usage 错误出 JSON / kb 能力表 + SKILL.md×2）
+    输入: 02 文档第六节
+    预期产出: 三个小改动 + 验收脚本
+    验证方式: 8 条机器判据全过；人类输出逐字节不变
+    状态: 待办
+    交付物: skills.py / kb.bat / SKILL.md
+    模型档位: strong
